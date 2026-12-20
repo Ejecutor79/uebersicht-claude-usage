@@ -8,6 +8,10 @@
 import { css, run } from "uebersicht";
 
 // ---- CONFIGURAZIONE - CONFIGURATION ----
+// "auto" = segue la prima lingua di macOS; se non c'è la traduzione, inglese
+// "auto" = follows the first macOS language; English if there is no translation for it
+// Per aggiungere una lingua basta aggiungere il suo dizionario a TXT - To add a language, add its dictionary to TXT
+const LINGUA = "auto";                    // "auto" | "it" | "en"
 const SOGLIE_NOTIFICHE = "50,75,90,100";  // soglie % per le notifiche, "" = nessuna - notification thresholds, "" = none
 const VECCHIO_MIN = 15;                   // dati più vecchi di così: widget ingrigito - older data: widget greyed out
 export const refreshFrequency = 300000;   // 5 minuti - 5 minutes (non scendere troppo - don't go too low)
@@ -57,10 +61,6 @@ const TXT = {
         err: "Invalid response", errCmd: "Command error", errApi: "API error" },
 };
 // ---- LINGUA - LANGUAGE ----
-// "auto" = segue la prima lingua di macOS; se non c'è la traduzione, inglese
-// "auto" = follows the first macOS language; English if there is no translation for it
-// Per aggiungere una lingua basta aggiungere il suo dizionario a TXT - To add a language, add its dictionary to TXT
-const LINGUA = "auto";                    // "auto" | "it" | "en"
 const scegli = (s) => { const c = String(s || "").replace(/[^a-z]/gi, "").slice(0, 2).toLowerCase(); return TXT[c] ? c : "en"; };
 let lingua = scegli(LINGUA !== "auto" ? LINGUA : navigator.language);
 if (LINGUA === "auto") {
