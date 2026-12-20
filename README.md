@@ -11,7 +11,8 @@ Your Claude plan limits on the macOS desktop, the same numbers you see in *Setti
 - extra bars shown **only when your plan reports them**: Sonnet, Opus, Cowork, Claude Design, connected apps, **extra credits** (spent / monthly limit)
 - **macOS notifications** when a limit crosses 50 / 75 / 90 / 100 % (configurable, once per threshold and window)
 - greyed out when data is older than 15 minutes; ⚠ with the error on hover if the last refresh failed
-- English or Italian
+- **English or Italian, automatically** from the macOS language (any other language falls back to English)
+- **two layouts**: medium (344×164, everything) or small (164×164, only 5-hour and weekly, minimalist)
 
 ## How it works
 The widget reads the usage endpoint used by Claude Code (`https://api.anthropic.com/api/oauth/usage`) with the Claude Code sign-in already stored in your macOS Keychain (item `Claude Code-credentials`). No API key, no browser cookie.
@@ -42,21 +43,22 @@ At the top of `index.jsx`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `LANG` | `"en"` | `"en"` or `"it"` (widget and notifications) |
+| `LINGUA` | `"auto"` | `"auto"` follows the first macOS language (Italian → Italian, anything else → English), or force `"it"` / `"en"`. Widget, notifications and error messages |
+| `FORMATO` | `"medio"` | `"medio"` = medium 344×164 with everything; `"piccolo"` = small 164×164, only 5-hour and weekly |
 | `SOGLIE_NOTIFICHE` | `"50,75,90,100"` | notification thresholds in %; `""` turns notifications off |
 | `VECCHIO_MIN` | `15` | minutes after which the data is shown greyed out |
 | `refreshFrequency` | `300000` | refresh interval in ms (5 min; please don't go much lower) |
-| `className` → `top`, `right`/`left`, `width` | top-right, 344 px | position and size (344×164 = macOS medium widget) |
+| `className` → `top`, `right`/`left` | top-right | position on the desktop |
 
 ### Troubleshooting
 Run the data script by hand from the widgets folder:
 ```bash
 cd "$HOME/Library/Application Support/Übersicht/widgets"
-node ClaudeUsage.widget/usage.mjs en ""
+node ClaudeUsage.widget/usage.mjs auto ""
 ```
-- `{"errore":"Token Claude Code non trovato"}` (Claude Code token not found): sign in to Claude Code.
-- `Rinnovo token: HTTP 400/401` (token renewal failed): log out and in again in Claude Code (`/logout`, `/login`).
-- `API uso: HTTP 429`: too many requests, increase `refreshFrequency`.
+- `Claude Code token not found`: sign in to Claude Code.
+- `Token renewal: HTTP 400/401`: log out and in again in Claude Code (`/logout`, `/login`).
+- `Usage API: HTTP 429`: too many requests, increase `refreshFrequency`.
 - Widget stuck on *Command error*: Node.js not found in `/opt/homebrew/bin` or `/usr/local/bin`; edit the `PATH` in `command`.
 - Reset the notification memory: delete `ClaudeUsage.widget/.notifiche.json`.
 
@@ -67,15 +69,15 @@ node ClaudeUsage.widget/usage.mjs en ""
 
 Il widget legge l'endpoint d'uso di Claude Code con l'accesso di Claude Code già salvato nel Portachiavi (voce `Claude Code-credentials`): niente chiave API né cookie. Quando il token sta per scadere lo rinnova e lo riscrive nella stessa voce, come fa Claude Code. L'endpoint non è documentato ufficialmente e può cambiare.
 
-**Cosa mostra**: uso 5 ore e settimanale con orario e conto alla rovescia dell'azzeramento; tacca bianca = parte della finestra già trascorsa; stima a fine finestra o orario stimato del limite al ritmo attuale; barre Sonnet, Opus, Cowork, Claude Design, app collegate e crediti extra solo se il piano le riporta; notifiche di macOS alle soglie; widget ingrigito con dati più vecchi di 15 minuti.
+**Cosa mostra**: testi in italiano o inglese secondo la lingua di macOS (altre lingue → inglese); formato medio completo o piccolo minimalista; uso 5 ore e settimanale con orario e conto alla rovescia dell'azzeramento; tacca bianca = parte della finestra già trascorsa; stima a fine finestra o orario stimato del limite al ritmo attuale; barre Sonnet, Opus, Cowork, Claude Design, app collegate e crediti extra solo se il piano le riporta; notifiche di macOS alle soglie; widget ingrigito con dati più vecchi di 15 minuti.
 
 **Configurazione**
 1. Requisiti: Übersicht, Node.js 18+ (`brew install node`), Claude Code installato e collegato con l'abbonamento Claude (non con una chiave API).
 2. Scompattare `ClaudeUsage.widget.zip` e spostare la cartella `ClaudeUsage.widget` (senza rinominarla) nella cartella dei widget di Übersicht.
 3. Al primo avvio scegliere **Consenti sempre** quando macOS chiede l'accesso di node alla voce del Portachiavi; consentire le notifiche di **Script Editor** in *Impostazioni di Sistema → Notifiche*.
-4. In cima a `index.jsx`: `LANG = "it"` per l'italiano, `SOGLIE_NOTIFICHE` (`""` = niente notifiche), `VECCHIO_MIN`, `refreshFrequency`, posizione e misure in `className`.
+4. In cima a `index.jsx`: `LINGUA` (`"auto"` = come macOS, italiano se la prima lingua è l'italiano, altrimenti inglese; oppure `"it"` / `"en"`), `FORMATO` (`"medio"` completo oppure `"piccolo"` minimalista con solo 5 ore e settimana), `SOGLIE_NOTIFICHE` (`""` = niente notifiche), `VECCHIO_MIN`, `refreshFrequency`, posizione in `className`.
 
-**Problemi**: lanciare a mano `node ClaudeUsage.widget/usage.mjs it ""` dalla cartella dei widget e leggere l'errore (vedi tabella sopra); per ripetere le notifiche cancellare `ClaudeUsage.widget/.notifiche.json`.
+**Problemi**: lanciare a mano `node ClaudeUsage.widget/usage.mjs auto ""` dalla cartella dei widget e leggere l'errore (vedi tabella sopra); per ripetere le notifiche cancellare `ClaudeUsage.widget/.notifiche.json`.
 
 ---
 MIT License — see [LICENSE](LICENSE). Not affiliated with Anthropic.

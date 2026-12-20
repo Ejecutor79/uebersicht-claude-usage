@@ -5,14 +5,31 @@
 // Manda una notifica di macOS alle soglie - Sends a macOS notification at thresholds
 // Stampa sempre un JSON: i dati dell'endpoint oppure {"errore": "..."}
 // Always prints JSON: the endpoint data or {"errore": "..."}
-// Uso - Usage: node usage.mjs [it|en] [soglie, es. 50,75,90,100 | "" = no notifications]
+// Uso - Usage: node usage.mjs [auto|it|en] [soglie, es. 50,75,90,100 | "" = no notifications]
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LINGUA = process.argv[2] === "it" ? "it" : "en";
+// "auto" = prima lingua di macOS; tutto ciò che non è italiano diventa inglese - anything not Italian becomes English
+function linguaDi(a) {
+  if (a && a !== "auto") return a === "it" ? "it" : "en";
+  try {
+    const o = execFileSync("/usr/bin/defaults", ["read", "-g", "AppleLanguages"], { encoding: "utf8" });
+    return /^\s*\(?\s*"?it/i.test(o.split("\n").slice(1).join("\n")) ? "it" : "en";
+  } catch (e) { return "en"; }
+}
+const LINGUA = linguaDi(process.argv[2]);
+const ERRORI = {
+  it: { noRefresh: "Manca il refresh token: rifai l'accesso in Claude Code", renew: "Rinnovo token",
+        noToken: "risposta senza token", read: "Lettura uso", notFound: "Token Claude Code non trovato",
+        invalid: "Credenziali Claude Code non valide", api: "API uso" },
+  en: { noRefresh: "No refresh token: sign in to Claude Code again", renew: "Token renewal",
+        noToken: "response without token", read: "Reading usage", notFound: "Claude Code token not found",
+        invalid: "Invalid Claude Code credentials", api: "Usage API" },
+};
+const E = () => ERRORI[LINGUA] || ERRORI.en;
 const SOGLIE = (process.argv[3] ?? "50,75,90,100").split(",").map(Number).filter((n) => n > 0);
 const FILE_NOTIFICHE = join(dirname(fileURLToPath(import.meta.url)), ".notifiche.json");
 
@@ -50,7 +67,7 @@ function scrivi(account, cred) {
 }
 
 async function rinnova(o) {
-  if (!o.refreshToken) throw new Error("Manca il refresh token: rifai l'accesso in Claude Code");
+  if (!o.refreshToken) throw new Error(E().noRefresh);
   let ultimo = "";
   for (const url of URL_TOKEN) {
     try {
@@ -61,16 +78,16 @@ async function rinnova(o) {
         signal: AbortSignal.timeout(15000),
       });
       const t = await r.text();
-      if (!r.ok) { ultimo = `Rinnovo token: HTTP ${r.status}`; continue; }
+      if (!r.ok) { ultimo = `${E().renew}: HTTP ${r.status}`; continue; }
       const j = JSON.parse(t);
-      if (!j.access_token) { ultimo = "Rinnovo token: risposta senza token"; continue; }
+      if (!j.access_token) { ultimo = `${E().renew}: ${E().noToken}`; continue; }
       o.accessToken = j.access_token;
       if (j.refresh_token) o.refreshToken = j.refresh_token;
       if (j.expires_in) o.expiresAt = Date.now() + j.expires_in * 1000;
       if (j.scope) o.scopes = j.scope.split(" ");
       return;
     } catch (e) {
-      ultimo = "Rinnovo token: " + dettaglio(e);
+      ultimo = `${E().renew}: ` + dettaglio(e);
     }
   }
   throw new Error(ultimo);
@@ -91,7 +108,7 @@ async function uso(tok) {
   for (let i = 0; i < 3; i++) {
     try { return await usoUna(tok); } catch (e) { err = e; await pausa(3000); }
   }
-  throw new Error("Lettura uso: " + dettaglio(err));
+  throw new Error(`${E().read}: ` + dettaglio(err));
 }
 
 // ---- Notifiche alle soglie - Threshold notifications ----
@@ -141,10 +158,10 @@ function controllaSoglie(j) {
 
 try {
   let lettura;
-  try { lettura = leggi(); } catch (e) { esci({ errore: "Token Claude Code non trovato" }); }
+  try { lettura = leggi(); } catch (e) { esci({ errore: E().notFound }); }
   const { cred, account } = lettura;
   const o = cred.claudeAiOauth;
-  if (!o || !o.accessToken) esci({ errore: "Credenziali Claude Code non valide" });
+  if (!o || !o.accessToken) esci({ errore: E().invalid });
 
   let rinnovato = false;
   if (!o.expiresAt || o.expiresAt - Date.now() < MARGINE_MS) {
@@ -157,7 +174,7 @@ try {
     r = await uso(o.accessToken);
   }
   const t = await r.text();
-  if (!r.ok) esci({ errore: `API uso: HTTP ${r.status}` });
+  if (!r.ok) esci({ errore: `${E().api}: HTTP ${r.status}` });
 
   const j = JSON.parse(t);
   j.token_scade = o.expiresAt || null;
