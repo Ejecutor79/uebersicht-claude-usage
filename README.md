@@ -28,7 +28,7 @@ The widget reads the usage endpoint used by Claude Code (`https://api.anthropic.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and **signed in with your Claude subscription** (run `claude` once and log in). Signing in with an API key is not enough: the usage limits belong to Pro / Max / Team plans.
 
 ### 2. Install
-Download `ClaudeUsage.widget.zip`, unzip it and move the `ClaudeUsage.widget` folder into the Übersicht widgets folder (Übersicht menu → *Open Widgets Folder*):
+Download the repository (green **Code** button → *Download ZIP*), unzip it and move the `ClaudeUsage.widget` folder into the Übersicht widgets folder (Übersicht menu → *Open Widgets Folder*):
 ```
 ~/Library/Application Support/Übersicht/widgets/ClaudeUsage.widget
 ```
@@ -73,7 +73,7 @@ Il widget legge l'endpoint d'uso di Claude Code con l'accesso di Claude Code gi�
 
 **Configurazione**
 1. Requisiti: Übersicht, Node.js 18+ (`brew install node`), Claude Code installato e collegato con l'abbonamento Claude (non con una chiave API).
-2. Scompattare `ClaudeUsage.widget.zip` e spostare la cartella `ClaudeUsage.widget` (senza rinominarla) nella cartella dei widget di Übersicht.
+2. Scaricare il repository (pulsante verde **Code** → *Download ZIP*), scompattarlo e spostare la cartella `ClaudeUsage.widget` (senza rinominarla) nella cartella dei widget di Übersicht.
 3. Al primo avvio scegliere **Consenti sempre** quando macOS chiede l'accesso di node alla voce del Portachiavi; consentire le notifiche di **Script Editor** in *Impostazioni di Sistema → Notifiche*.
 4. In cima a `index.jsx`: `LINGUA` (`"auto"` = come macOS, italiano se la prima lingua è l'italiano, altrimenti inglese; oppure `"it"` / `"en"`), `FORMATO` (`"medio"` completo oppure `"piccolo"` minimalista con solo 5 ore e settimana), `SOGLIE_NOTIFICHE` (`""` = niente notifiche), `VECCHIO_MIN`, `refreshFrequency`, posizione in `className`.
 
