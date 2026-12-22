@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // usage.mjs — dati uso Claude per il widget Übersicht - Claude usage data for the Übersicht widget
-// Legge i limiti dall'endpoint OAuth usato da Claude Code e tiene vivo il token di Claude Code
-// Reads the limits from the OAuth usage endpoint used by Claude Code and keeps its token alive
+// Legge i limiti dall'endpoint OAuth usato da Claude Code. SOLA LETTURA: legge il token dal Portachiavi,
+// non lo rinnova e non scrive nulla nelle credenziali di Claude Code.
+// Reads the limits from the OAuth usage endpoint used by Claude Code. READ-ONLY: it only reads the token
+// from the Keychain, never refreshes it and never writes to Claude Code's credentials.
 // Manda una notifica di macOS alle soglie - Sends a macOS notification at thresholds
 // Stampa sempre un JSON: i dati dell'endpoint oppure {"errore": "..."}
 // Always prints JSON: the endpoint data or {"errore": "..."}
@@ -22,25 +24,17 @@ function linguaDi(a) {
 }
 const LINGUA = linguaDi(process.argv[2]);
 const ERRORI = {
-  it: { noRefresh: "Manca il refresh token: rifai l'accesso in Claude Code", renew: "Rinnovo token",
-        noToken: "risposta senza token", read: "Lettura uso", notFound: "Token Claude Code non trovato",
-        invalid: "Credenziali Claude Code non valide", api: "API uso" },
-  en: { noRefresh: "No refresh token: sign in to Claude Code again", renew: "Token renewal",
-        noToken: "response without token", read: "Reading usage", notFound: "Claude Code token not found",
-        invalid: "Invalid Claude Code credentials", api: "Usage API" },
+  it: { signIn: "Accesso scaduto: rifai l'accesso in Claude Code", read: "Lettura uso",
+        notFound: "Token Claude Code non trovato", invalid: "Credenziali Claude Code non valide", api: "API uso" },
+  en: { signIn: "Sign-in expired: sign in to Claude Code again", read: "Reading usage",
+        notFound: "Claude Code token not found", invalid: "Invalid Claude Code credentials", api: "Usage API" },
 };
 const E = () => ERRORI[LINGUA] || ERRORI.en;
 const SOGLIE = (process.argv[3] ?? "50,75,90,100").split(",").map(Number).filter((n) => n > 0);
 const FILE_NOTIFICHE = join(dirname(fileURLToPath(import.meta.url)), ".notifiche.json");
 
-const SERVIZIO   = "Claude Code-credentials";
-const CLIENT_ID  = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
-const URL_TOKEN  = [
-  "https://platform.claude.com/v1/oauth/token",
-  "https://console.anthropic.com/v1/oauth/token",
-];
-const URL_USO    = "https://api.anthropic.com/api/oauth/usage";
-const MARGINE_MS = 60 * 60 * 1000; // rinnova se scade entro un'ora
+const SERVIZIO = "Claude Code-credentials";
+const URL_USO  = "https://api.anthropic.com/api/oauth/usage";
 
 const esci = (o) => { process.stdout.write(JSON.stringify(o)); process.exit(0); };
 
@@ -52,45 +46,11 @@ const dettaglio = (e) => {
 };
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Solo lettura del Portachiavi - Keychain read only
 function leggi() {
   const json = execFileSync("/usr/bin/security",
     ["find-generic-password", "-s", SERVIZIO, "-w"], { encoding: "utf8" }).trim();
-  const attr = execFileSync("/usr/bin/security",
-    ["find-generic-password", "-s", SERVIZIO], { encoding: "utf8" });
-  const m = attr.match(/"acct"<blob>="([^"]*)"/);
-  return { cred: JSON.parse(json), account: m ? m[1] : process.env.USER };
-}
-
-function scrivi(account, cred) {
-  execFileSync("/usr/bin/security",
-    ["add-generic-password", "-U", "-a", account, "-s", SERVIZIO, "-w", JSON.stringify(cred)]);
-}
-
-async function rinnova(o) {
-  if (!o.refreshToken) throw new Error(E().noRefresh);
-  let ultimo = "";
-  for (const url of URL_TOKEN) {
-    try {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ grant_type: "refresh_token", refresh_token: o.refreshToken, client_id: CLIENT_ID }),
-        signal: AbortSignal.timeout(15000),
-      });
-      const t = await r.text();
-      if (!r.ok) { ultimo = `${E().renew}: HTTP ${r.status}`; continue; }
-      const j = JSON.parse(t);
-      if (!j.access_token) { ultimo = `${E().renew}: ${E().noToken}`; continue; }
-      o.accessToken = j.access_token;
-      if (j.refresh_token) o.refreshToken = j.refresh_token;
-      if (j.expires_in) o.expiresAt = Date.now() + j.expires_in * 1000;
-      if (j.scope) o.scopes = j.scope.split(" ");
-      return;
-    } catch (e) {
-      ultimo = `${E().renew}: ` + dettaglio(e);
-    }
-  }
-  throw new Error(ultimo);
+  return JSON.parse(json);
 }
 
 const usoUna = (tok) => fetch(URL_USO, {
@@ -157,28 +117,21 @@ function controllaSoglie(j) {
 }
 
 try {
-  let lettura;
-  try { lettura = leggi(); } catch (e) { esci({ errore: E().notFound }); }
-  const { cred, account } = lettura;
+  let cred;
+  try { cred = leggi(); } catch (e) { esci({ errore: E().notFound }); }
   const o = cred.claudeAiOauth;
   if (!o || !o.accessToken) esci({ errore: E().invalid });
 
-  let rinnovato = false;
-  if (!o.expiresAt || o.expiresAt - Date.now() < MARGINE_MS) {
-    await rinnova(o); scrivi(account, cred); rinnovato = true;
-  }
+  // Token scaduto: non lo rinnoviamo, lo rinnova Claude Code quando lo usi - Expired: Claude Code renews it when used
+  if (o.expiresAt && o.expiresAt <= Date.now()) esci({ errore: E().signIn });
 
-  let r = await uso(o.accessToken);
-  if (r.status === 401 && !rinnovato) {
-    await rinnova(o); scrivi(account, cred); rinnovato = true;
-    r = await uso(o.accessToken);
-  }
+  const r = await uso(o.accessToken);
+  if (r.status === 401) esci({ errore: E().signIn });
   const t = await r.text();
   if (!r.ok) esci({ errore: `${E().api}: HTTP ${r.status}` });
 
   const j = JSON.parse(t);
   j.token_scade = o.expiresAt || null;
-  j.token_rinnovato = rinnovato;
   controllaSoglie(j);
   esci(j);
 } catch (e) {
