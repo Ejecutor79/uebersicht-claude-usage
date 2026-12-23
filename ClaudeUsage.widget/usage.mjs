@@ -24,9 +24,9 @@ function linguaDi(a) {
 }
 const LINGUA = linguaDi(process.argv[2]);
 const ERRORI = {
-  it: { signIn: "Accesso scaduto: rifai l'accesso in Claude Code", read: "Lettura uso",
+  it: { signIn: "Accesso scaduto: apri il Terminale e lancia claude -p hi oppure claude auth login", read: "Lettura uso",
         notFound: "Token Claude Code non trovato", invalid: "Credenziali Claude Code non valide", api: "API uso" },
-  en: { signIn: "Sign-in expired: sign in to Claude Code again", read: "Reading usage",
+  en: { signIn: "Sign-in expired: open Terminal and run claude -p hi or claude auth login", read: "Reading usage",
         notFound: "Claude Code token not found", invalid: "Invalid Claude Code credentials", api: "Usage API" },
 };
 const E = () => ERRORI[LINGUA] || ERRORI.en;
@@ -118,15 +118,15 @@ function controllaSoglie(j) {
 
 try {
   let cred;
-  try { cred = leggi(); } catch (e) { esci({ errore: E().notFound }); }
+  try { cred = leggi(); } catch (e) { esci({ errore: E().notFound, login: true }); }
   const o = cred.claudeAiOauth;
-  if (!o || !o.accessToken) esci({ errore: E().invalid });
+  if (!o || !o.accessToken) esci({ errore: E().invalid, login: true });
 
   // Token scaduto: non lo rinnoviamo, lo rinnova Claude Code quando lo usi - Expired: Claude Code renews it when used
-  if (o.expiresAt && o.expiresAt <= Date.now()) esci({ errore: E().signIn });
+  if (o.expiresAt && o.expiresAt <= Date.now()) esci({ errore: E().signIn, login: "usa" });
 
   const r = await uso(o.accessToken);
-  if (r.status === 401) esci({ errore: E().signIn });
+  if (r.status === 401) esci({ errore: E().signIn, login: true });
   const t = await r.text();
   if (!r.ok) esci({ errore: `${E().api}: HTTP ${r.status}` });
 

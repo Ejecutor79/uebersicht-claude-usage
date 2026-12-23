@@ -16,7 +16,7 @@ Your Claude plan limits on the macOS desktop, the same numbers you see in *Setti
 
 ## How it works
 The widget reads the usage endpoint used by Claude Code (`https://api.anthropic.com/api/oauth/usage`) with the Claude Code sign-in already stored in your macOS Keychain (item `Claude Code-credentials`). No API key, no browser cookie.
-**It only reads the token: it never refreshes it and never writes to the Keychain**, so it cannot log you out of Claude Code. Claude Code renews its own token when you use it; if the token has expired (for example you did not open Claude Code for a while) the widget shows *"Sign-in expired: sign in to Claude Code again"* until Claude Code has renewed it.
+**It only reads the token: it never refreshes it and never writes to the Keychain**, so it cannot log you out of Claude Code. Claude Code renews its own token when you use it; the token lasts about 8 hours, so if you have not used Claude Code for a while the widget shows *"Sign-in expired"* with the Terminal command to run: `claude -p hi` (sends a tiny message, which makes Claude Code renew its token) or, if that is not enough, `claude auth login`.
 
 > The endpoint is not officially documented and may change. The extra bars appear only if the response contains them. Not affiliated with Anthropic.
 
@@ -56,8 +56,8 @@ Run the data script by hand from the widgets folder:
 cd "$HOME/Library/Application Support/Übersicht/widgets"
 node ClaudeUsage.widget/usage.mjs auto ""
 ```
-- `Claude Code token not found`: sign in to Claude Code.
-- `Sign-in expired`: open Claude Code (it renews its token), or sign in again (`/logout`, `/login`).
+- `Claude Code token not found`: sign in to Claude Code (`claude auth login` in Terminal).
+- `Sign-in expired`: open Terminal and run `claude -p hi` (Claude Code renews its token; it uses a tiny bit of your plan), or sign in again with `claude auth login`. Signing in to the Claude app or website does not count: the widget uses the Claude Code sign-in.
 - `Usage API: HTTP 429`: too many requests, increase `refreshFrequency`.
 - Widget stuck on *Command error*: Node.js not found in `/opt/homebrew/bin` or `/usr/local/bin`; edit the `PATH` in `command`.
 - Reset the notification memory: delete `ClaudeUsage.widget/.notifiche.json`.
@@ -67,7 +67,7 @@ node ClaudeUsage.widget/usage.mjs auto ""
 <a name="italiano"></a>
 ## Italiano
 
-Il widget legge l'endpoint d'uso di Claude Code con l'accesso di Claude Code già salvato nel Portachiavi (voce `Claude Code-credentials`): niente chiave API né cookie. **Legge soltanto il token: non lo rinnova e non scrive nel Portachiavi**, quindi non può scollegarti da Claude Code. Il token lo rinnova Claude Code quando lo usi; se è scaduto il widget mostra «Accesso scaduto: rifai l'accesso in Claude Code» finché non viene rinnovato. L'endpoint non è documentato ufficialmente e può cambiare.
+Il widget legge l'endpoint d'uso di Claude Code con l'accesso di Claude Code già salvato nel Portachiavi (voce `Claude Code-credentials`): niente chiave API né cookie. **Legge soltanto il token: non lo rinnova e non scrive nel Portachiavi**, quindi non può scollegarti da Claude Code. Il token lo rinnova Claude Code quando lo usi; dura circa 8 ore e, se è scaduto, il widget mostra «Accesso scaduto» con il comando da lanciare nel Terminale: `claude -p hi` (manda un messaggio minimo e Claude Code rinnova il token) oppure, se non basta, `claude auth login`. L'accesso all'app Claude o al sito non vale: il widget usa quello di Claude Code. L'endpoint non è documentato ufficialmente e può cambiare.
 
 **Cosa mostra**: testi in italiano o inglese secondo la lingua di macOS (altre lingue → inglese); formato medio completo o piccolo minimalista; uso 5 ore e settimanale con orario e conto alla rovescia dell'azzeramento; tacca bianca = parte della finestra già trascorsa; stima a fine finestra o orario stimato del limite al ritmo attuale; barre Sonnet, Opus, Cowork, Claude Design, app collegate e crediti extra solo se il piano le riporta; notifiche di macOS alle soglie; widget ingrigito con dati più vecchi di 15 minuti.
 

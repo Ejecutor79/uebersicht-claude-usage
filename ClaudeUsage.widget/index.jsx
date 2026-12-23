@@ -52,12 +52,16 @@ const TXT = {
         d: "g", h: "h", m: "min", extra: "Extra",
         names: { seven_day_sonnet: "Sonnet", seven_day_opus: "Opus", seven_day_cowork: "Cowork",
                  seven_day_omelette: "Design", seven_day_oauth_apps: "App collegate" },
+        login: { titolo: "Accesso scaduto", passi: ["Apri l'app Terminale", "Scrivi questo comando e premi Invio:", "Accedi nel browser che si apre"], poi: "Il widget riparte da solo entro 5 minuti",
+                 altrimenti: "Se non basta:" },
         err: "Risposta non valida", errCmd: "Errore comando", errApi: "Errore API" },
   en: { loading: "Loading…", h5: "5 hours", week: "Week", resets: "resets",
         limitAt: "limit at this pace", forecast: "projected", dataAt: "data from",
         d: "d", h: "h", m: "min", extra: "Extra",
         names: { seven_day_sonnet: "Sonnet", seven_day_opus: "Opus", seven_day_cowork: "Cowork",
                  seven_day_omelette: "Design", seven_day_oauth_apps: "Connected apps" },
+        login: { titolo: "Sign-in expired", passi: ["Open the Terminal app", "Type this command and press Return:", "Sign in in the browser that opens"], poi: "The widget restarts by itself within 5 minutes",
+                 altrimenti: "If that is not enough:" },
         err: "Invalid response", errCmd: "Command error", errApi: "API error" },
 };
 // ---- LINGUA - LANGUAGE ----
@@ -77,12 +81,12 @@ export const initialState = { dati: null, errore: null, ora: null };
 export const updateState = (event, prev) => {
   let j = null;
   try { j = JSON.parse(event.output); } catch (e) {}
-  if (j && j.five_hour && j.seven_day) return { dati: j, errore: null, ora: Date.now() };
+  if (j && j.five_hour && j.seven_day) return { dati: j, errore: null, login: null, ora: Date.now() };
   let msg = t().err;
   if (event.error) msg = t().errCmd;
   else if (j && j.errore) msg = j.errore;
   else if (j && j.error) msg = (j.error.message || j.error.type || t().errApi);
-  return { ...prev, errore: msg };
+  return { ...prev, errore: msg, login: (j && j.login) || null };
 };
 
 const colore = (p) => (p >= 80 ? "#ff453a" : p >= 50 ? "#ff9f0a" : "#30d158");
@@ -166,7 +170,29 @@ const Mini = ({ nome, p, nota }) => (
 const soldi = (c, valuta) => (c == null ? "" :
   (c / 100).toLocaleString(loc(), { style: "currency", currency: valuta || "USD", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }));
 
-export const render = ({ dati, errore, ora }) => {
+// Accesso scaduto: passi da fare, al posto dei dati - Sign-in expired: what to do, instead of the data
+// tipo "usa": basta usare Claude Code, che rinnova il token - just use Claude Code, it renews its token
+// altrimenti serve un nuovo login - otherwise a new sign-in is needed
+const Login = ({ tipo }) => {
+  const l = t().login, usa = tipo === "usa";
+  const Comando = ({ c }) => <div className={css`margin: 2px 0 2px 14px; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,0.4); font: 12px Menlo, monospace; color: #fff; width: fit-content; -webkit-user-select: text;`}>{c}</div>;
+  return (
+    <div>
+      <div className={css`font-weight: 600; color: #ff9f0a; margin-bottom: 4px;`}>Claude · {l.titolo}</div>
+      {(usa ? [l.passi[0], l.passi[1], l.altrimenti] : l.passi).map((p, i) => (
+        <div key={i} className={css`line-height: 17px;`}>
+          {i + 1}. {p}
+          {i === 1 && <Comando c={usa ? "claude -p hi" : "claude auth login"} />}
+          {i === 2 && usa && <Comando c="claude auth login" />}
+        </div>
+      ))}
+      {!PICCOLO && <div className={css`margin-top: 4px; font-size: 11px; color: #aeaeb2;`}>{l.poi}</div>}
+    </div>
+  );
+};
+
+export const render = ({ dati, errore, login, ora }) => {
+  if (login) return <Login tipo={login} />;
   if (!dati) {
     return (
       <div>
