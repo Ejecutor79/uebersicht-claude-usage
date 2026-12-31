@@ -10,7 +10,8 @@
 // Uso - Usage: node usage.mjs [auto|it|en] [soglie, es. 50,75,90,100 | "" = no notifications]
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,10 +24,16 @@ function linguaDi(a) {
   } catch (e) { return "en"; }
 }
 const LINGUA = linguaDi(process.argv[2]);
+// Percorso completo di claude: ~/.local/bin spesso non è nel PATH del Terminale
+// Full path to claude: ~/.local/bin is often not in the Terminal's PATH
+const CLAUDE = [[join(homedir(), ".local/bin/claude"), "~/.local/bin/claude"],
+  ["/opt/homebrew/bin/claude", "/opt/homebrew/bin/claude"], ["/usr/local/bin/claude", "/usr/local/bin/claude"]]
+  .find(([f]) => existsSync(f))?.[1] || "claude";
+
 const ERRORI = {
-  it: { signIn: "Accesso scaduto: apri il Terminale e lancia claude -p hi oppure claude auth login", read: "Lettura uso",
+  it: { signIn: `Accesso scaduto: apri il Terminale e lancia ${CLAUDE} -p hi oppure ${CLAUDE} auth login`, read: "Lettura uso",
         notFound: "Token Claude Code non trovato", invalid: "Credenziali Claude Code non valide", api: "API uso" },
-  en: { signIn: "Sign-in expired: open Terminal and run claude -p hi or claude auth login", read: "Reading usage",
+  en: { signIn: `Sign-in expired: open Terminal and run ${CLAUDE} -p hi or ${CLAUDE} auth login`, read: "Reading usage",
         notFound: "Claude Code token not found", invalid: "Invalid Claude Code credentials", api: "Usage API" },
 };
 const E = () => ERRORI[LINGUA] || ERRORI.en;
@@ -36,7 +43,7 @@ const FILE_NOTIFICHE = join(dirname(fileURLToPath(import.meta.url)), ".notifiche
 const SERVIZIO = "Claude Code-credentials";
 const URL_USO  = "https://api.anthropic.com/api/oauth/usage";
 
-const esci = (o) => { process.stdout.write(JSON.stringify(o)); process.exit(0); };
+const esci = (o) => { if (o.login) o.claude = CLAUDE; process.stdout.write(JSON.stringify(o)); process.exit(0); };
 
 // Errore leggibile con la causa di rete (es. ENOTFOUND, ECONNRESET) - Readable error with network cause
 const dettaglio = (e) => {

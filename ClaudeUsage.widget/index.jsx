@@ -86,7 +86,7 @@ export const updateState = (event, prev) => {
   if (event.error) msg = t().errCmd;
   else if (j && j.errore) msg = j.errore;
   else if (j && j.error) msg = (j.error.message || j.error.type || t().errApi);
-  return { ...prev, errore: msg, login: (j && j.login) || null };
+  return { ...prev, errore: msg, login: (j && j.login) || null, claude: (j && j.claude) || "claude" };
 };
 
 const colore = (p) => (p >= 80 ? "#ff453a" : p >= 50 ? "#ff9f0a" : "#30d158");
@@ -173,7 +173,7 @@ const soldi = (c, valuta) => (c == null ? "" :
 // Accesso scaduto: passi da fare, al posto dei dati - Sign-in expired: what to do, instead of the data
 // tipo "usa": basta usare Claude Code, che rinnova il token - just use Claude Code, it renews its token
 // altrimenti serve un nuovo login - otherwise a new sign-in is needed
-const Login = ({ tipo }) => {
+const Login = ({ tipo, claude }) => {
   const l = t().login, usa = tipo === "usa";
   const Comando = ({ c }) => <div className={css`margin: 2px 0 2px 14px; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,0.4); font: 12px Menlo, monospace; color: #fff; width: fit-content; -webkit-user-select: text;`}>{c}</div>;
   return (
@@ -182,8 +182,8 @@ const Login = ({ tipo }) => {
       {(usa ? [l.passi[0], l.passi[1], l.altrimenti] : l.passi).map((p, i) => (
         <div key={i} className={css`line-height: 17px;`}>
           {i + 1}. {p}
-          {i === 1 && <Comando c={usa ? "claude -p hi" : "claude auth login"} />}
-          {i === 2 && usa && <Comando c="claude auth login" />}
+          {i === 1 && <Comando c={claude + (usa ? " -p hi" : " auth login")} />}
+          {i === 2 && usa && <Comando c={claude + " auth login"} />}
         </div>
       ))}
       {!PICCOLO && <div className={css`margin-top: 4px; font-size: 11px; color: #aeaeb2;`}>{l.poi}</div>}
@@ -191,8 +191,8 @@ const Login = ({ tipo }) => {
   );
 };
 
-export const render = ({ dati, errore, login, ora }) => {
-  if (login) return <Login tipo={login} />;
+export const render = ({ dati, errore, login, claude, ora }) => {
+  if (login) return <Login tipo={login} claude={claude} />;
   if (!dati) {
     return (
       <div>
