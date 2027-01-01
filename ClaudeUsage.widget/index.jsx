@@ -48,20 +48,20 @@ export const className = `
 
 const TXT = {
   it: { loading: "Caricamento…", h5: "5 ore", week: "Settimana", resets: "azzera",
-        limitAt: "limite stimato", forecast: "stima a fine finestra", dataAt: "dati delle",
+        limitAt: "limite stimato", forecast: "stima a fine finestra", dataAt: "dati delle", dataDay: "dati di",
         d: "g", h: "h", m: "min", extra: "Extra",
         names: { seven_day_sonnet: "Sonnet", seven_day_opus: "Opus", seven_day_cowork: "Cowork",
                  seven_day_omelette: "Design", seven_day_oauth_apps: "App collegate" },
         login: { titolo: "Accesso scaduto", passi: ["Apri l'app Terminale", "Scrivi questo comando e premi Invio:", "Accedi nel browser che si apre"], poi: "Il widget riparte da solo entro 5 minuti",
-                 altrimenti: "Se non basta:" },
+                 altrimenti: "Se non basta:", aggiorna: "Dati fermi. Per aggiornarli, nel Terminale:" }, azzerato: "già azzerato",
         err: "Risposta non valida", errCmd: "Errore comando", errApi: "Errore API" },
   en: { loading: "Loading…", h5: "5 hours", week: "Week", resets: "resets",
-        limitAt: "limit at this pace", forecast: "projected", dataAt: "data from",
+        limitAt: "limit at this pace", forecast: "projected", dataAt: "data from", dataDay: "data from",
         d: "d", h: "h", m: "min", extra: "Extra",
         names: { seven_day_sonnet: "Sonnet", seven_day_opus: "Opus", seven_day_cowork: "Cowork",
                  seven_day_omelette: "Design", seven_day_oauth_apps: "Connected apps" },
         login: { titolo: "Sign-in expired", passi: ["Open the Terminal app", "Type this command and press Return:", "Sign in in the browser that opens"], poi: "The widget restarts by itself within 5 minutes",
-                 altrimenti: "If that is not enough:" },
+                 altrimenti: "If that is not enough:", aggiorna: "Not updating. To refresh, in Terminal:" }, azzerato: "already reset",
         err: "Invalid response", errCmd: "Command error", errApi: "API error" },
 };
 // ---- LINGUA - LANGUAGE ----
@@ -86,7 +86,8 @@ export const updateState = (event, prev) => {
   if (event.error) msg = t().errCmd;
   else if (j && j.errore) msg = j.errore;
   else if (j && j.error) msg = (j.error.message || j.error.type || t().errApi);
-  return { ...prev, errore: msg, login: (j && j.login) || null, claude: (j && j.claude) || "claude" };
+  const u = j && j.login && !prev.dati && j.ultimi && j.ultimi.dati && j.ultimi.dati.five_hour && j.ultimi.dati.seven_day ? j.ultimi : null;
+  return { ...prev, ...(u ? { dati: u.dati, ora: u.ora } : {}), errore: msg, login: (j && j.login) || null, claude: (j && j.claude) || "claude" };
 };
 
 const colore = (p) => (p >= 80 ? "#ff453a" : p >= 50 ? "#ff9f0a" : "#30d158");
@@ -130,10 +131,10 @@ const Barra = ({ p, e, alta = 4 }) => (
   </div>
 );
 
-const Principale = ({ titolo, w, ore, settimana }) => {
+const Principale = ({ titolo, w, ore, settimana, fermo }) => {
   const p = Math.round(w.utilization || 0);
   const reset = w.resets_at ? new Date(w.resets_at).getTime() : null;
-  const prev = previsione(w.utilization, w.resets_at, ore);
+  const prev = fermo || (reset && reset <= Date.now()) ? null : previsione(w.utilization, w.resets_at, ore);
   return (
     <div className={css`flex: 1; min-width: 0;`}>
       <div className={css`display: flex; justify-content: space-between; align-items: baseline;`}>
@@ -143,7 +144,7 @@ const Principale = ({ titolo, w, ore, settimana }) => {
       <div className={css`margin: 4px 0 3px;`}><Barra p={p} e={trascorso(w.resets_at, ore)} /></div>
       {reset && (
         <div className={css`color: #aeaeb2; font-size: 11px; white-space: nowrap;`}>
-          {PICCOLO ? `${t().resets} ${orario(reset, settimana)}` : `${t().resets} ${orario(reset, settimana)} · ${mancano(reset)}`}
+          {reset <= Date.now() ? t().azzerato : PICCOLO ? `${t().resets} ${orario(reset, settimana)}` : `${t().resets} ${orario(reset, settimana)} · ${mancano(reset)}`}
         </div>
       )}
       {prev && !PICCOLO && (
@@ -192,7 +193,7 @@ const Login = ({ tipo, claude }) => {
 };
 
 export const render = ({ dati, errore, login, claude, ora }) => {
-  if (login) return <Login tipo={login} claude={claude} />;
+  if (login && !dati) return <Login tipo={login} claude={claude} />;
   if (!dati) {
     return (
       <div>
@@ -201,7 +202,8 @@ export const render = ({ dati, errore, login, claude, ora }) => {
       </div>
     );
   }
-  const vecchio = Date.now() - ora > VECCHIO_MIN * 60000;
+  const vecchio = !!login || Date.now() - ora > VECCHIO_MIN * 60000;
+  const oggi = new Date(ora).toDateString() === new Date().toDateString();
   const mini = EXTRA.filter((k) => dati[k] && typeof dati[k].utilization === "number")
     .map((k) => ({ nome: t().names[k], p: dati[k].utilization }));
   const x = dati.extra_usage;
@@ -211,23 +213,31 @@ export const render = ({ dati, errore, login, claude, ora }) => {
     mini.push({ nome: t().extra, p, nota: x.monthly_limit ? `${soldi(x.used_credits, x.currency)}/${soldi(x.monthly_limit, x.currency)}` : "" });
   }
   return (
+    <div>
     <div style={{ opacity: vecchio ? 0.55 : 1, filter: vecchio ? "grayscale(1)" : "none" }}>
       <div className={css`display: flex; justify-content: space-between; align-items: baseline; font-weight: 600;`}>
         <span>Claude</span>
         <span className={css`font-weight: 400; font-size: 10px; opacity: 0.6;`}>
-          {errore && <span title={errore} className={css`color: #ff9f0a; opacity: 1; margin-right: 4px;`}>⚠︎</span>}
-          {vecchio ? `${t().dataAt} ` : ""}{new Date(ora).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" })}
+          {errore && !login && <span title={errore} className={css`color: #ff9f0a; opacity: 1; margin-right: 4px;`}>⚠︎</span>}
+          {vecchio ? `${oggi ? t().dataAt : t().dataDay} ` : ""}{new Date(ora).toLocaleString(loc(), { ...(oggi ? {} : { weekday: "short" }), hour: "2-digit", minute: "2-digit" })}
         </span>
       </div>
       <div className={css`display: flex; gap: ${PICCOLO ? 8 : 16}px; margin-top: 6px;`} style={{ flexDirection: PICCOLO ? "column" : "row" }}>
-        <Principale titolo={t().h5} w={dati.five_hour} ore={5} />
-        <Principale titolo={t().week} w={dati.seven_day} ore={168} settimana />
+        <Principale titolo={t().h5} w={dati.five_hour} ore={5} fermo={!!login} />
+        <Principale titolo={t().week} w={dati.seven_day} ore={168} settimana fermo={!!login} />
       </div>
       {mini.length > 0 && !PICCOLO && (
         <div className={css`display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 9px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.14);`}>
           {mini.map((m) => <Mini key={m.nome} {...m} />)}
         </div>
       )}
+    </div>
+    {login && (
+      <div className={css`margin-top: 8px; font-size: 11px; color: #d1d1d6; white-space: ${PICCOLO ? "normal" : "nowrap"};`}>
+        {!PICCOLO && <div className={css`margin-bottom: 3px;`}>{t().login.aggiorna}</div>}
+        <span className={css`padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,0.4); font: 11px Menlo, monospace; color: #fff; -webkit-user-select: text;`}>{claude}{login === "usa" ? " -p hi" : " auth login"}</span>
+      </div>
+    )}
     </div>
   );
 };

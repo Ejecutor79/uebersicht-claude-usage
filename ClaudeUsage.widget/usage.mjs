@@ -10,7 +10,7 @@
 // Uso - Usage: node usage.mjs [auto|it|en] [soglie, es. 50,75,90,100 | "" = no notifications]
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,20 @@ const ERRORI = {
 const E = () => ERRORI[LINGUA] || ERRORI.en;
 const SOGLIE = (process.argv[3] ?? "50,75,90,100").split(",").map(Number).filter((n) => n > 0);
 const FILE_NOTIFICHE = join(dirname(fileURLToPath(import.meta.url)), ".notifiche.json");
+
+// Ultimi dati validi, da mostrare in grigio ad accesso scaduto (solo percentuali e orari, nessuna credenziale)
+// Last good data, shown greyed out when the sign-in has expired (percentages and times only, no credentials)
+const CARTELLA_ULTIMI = join(homedir(), "Library", "Caches", "ClaudeUsage.widget");
+const FILE_ULTIMI = join(CARTELLA_ULTIMI, "ultimi.json");
+const ultimi = () => { try { return JSON.parse(readFileSync(FILE_ULTIMI, "utf8")); } catch (e) { return null; } };
+const salvaUltimi = (j) => {
+  const dati = {};
+  for (const k of Object.keys(j)) {
+    const w = j[k];
+    if (w && typeof w.utilization === "number" && "resets_at" in w) dati[k] = { utilization: w.utilization, resets_at: w.resets_at };
+  }
+  try { mkdirSync(CARTELLA_ULTIMI, { recursive: true }); writeFileSync(FILE_ULTIMI, JSON.stringify({ ora: Date.now(), dati })); } catch (e) {}
+};
 
 const SERVIZIO = "Claude Code-credentials";
 const URL_USO  = "https://api.anthropic.com/api/oauth/usage";
@@ -130,16 +144,17 @@ try {
   if (!o || !o.accessToken) esci({ errore: E().invalid, login: true });
 
   // Token scaduto: non lo rinnoviamo, lo rinnova Claude Code quando lo usi - Expired: Claude Code renews it when used
-  if (o.expiresAt && o.expiresAt <= Date.now()) esci({ errore: E().signIn, login: "usa" });
+  if (o.expiresAt && o.expiresAt <= Date.now()) esci({ errore: E().signIn, login: "usa", ultimi: ultimi() });
 
   const r = await uso(o.accessToken);
-  if (r.status === 401) esci({ errore: E().signIn, login: true });
+  if (r.status === 401) esci({ errore: E().signIn, login: true, ultimi: ultimi() });
   const t = await r.text();
   if (!r.ok) esci({ errore: `${E().api}: HTTP ${r.status}` });
 
   const j = JSON.parse(t);
   j.token_scade = o.expiresAt || null;
   controllaSoglie(j);
+  salvaUltimi(j);
   esci(j);
 } catch (e) {
   esci({ errore: dettaglio(e) });
